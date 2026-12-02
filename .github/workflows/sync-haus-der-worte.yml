@@ -1,0 +1,88 @@
+name: Sync Haus der Worte
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  repository_dispatch:
+    types: [vocab-updated]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Haus der Worte hub
+        uses: actions/checkout@v4
+
+      - name: Fetch and consolidate JSON files
+        run: |
+          mkdir -p data/sources
+          python3 - << 'EOF'
+          import json, urllib.request
+
+          # (display_name, raw_json_url, github_pages_url)
+          SOURCES = [
+              (
+                  "Deutch",
+                  "https://raw.githubusercontent.com/TerraNovaEng/Deutch/main/words.json",
+                  "https://terranovaeng.github.io/Deutch/",
+              ),
+              (
+                  "Easy Sentences Builder",
+                  "https://raw.githubusercontent.com/TerraNovaEng/EasySentencesBuilder/main/words.json",
+                  "https://terranovaeng.github.io/EasySentencesBuilder/",
+              ),
+              (
+                  "Physics Deutsch Words",
+                  "https://raw.githubusercontent.com/TerraNovaEng/PhysicsDeutschWords/main/words.json",
+                  "https://terranovaeng.github.io/PhysicsDeutschWords/",
+              ),
+              (
+                  "German Learning App",
+                  "https://raw.githubusercontent.com/TerraNovaEng/german-learning-app/main/vocab.json",
+                  "https://terranovaeng.github.io/german-learning-app/",
+              ),
+          ]
+
+          master = []
+          seen = set()
+
+          for name, raw_url, site_url in SOURCES:
+              try:
+                  with urllib.request.urlopen(raw_url) as resp:
+                      raw_text = resp.read().decode("utf-8")
+                      slug = name.lower().replace(" ", "-")
+                      with open(f"data/sources/{slug}.json", "w", encoding="utf-8") as sf:
+                          sf.write(raw_text)
+
+                      parsed = json.loads(raw_text)
+                      items = parsed if isinstance(parsed, list) else parsed.get("words", [])
+                      for item in items:
+                          de = item.get("german") or item.get("de") or item.get("word")
+                          en = item.get("english") or item.get("en") or item.get("translation")
+                          if de and de not in seen:
+                              seen.add(de)
+                              master.append({
+                                  "german": de,
+                                  "english": en,
+                                  "source": name,
+                                  "siteUrl": site_url,
+                              })
+              except Exception as err:
+                  print(f"Skipped {name}: {err}")
+
+          with open("data/master-vocab.json", "w", encoding="utf-8") as out:
+              json.dump(master, out, ensure_ascii=False, indent=2)
+
+          print(f"Consolidated {len(master)} unique entries.")
+          EOF
+
+      - name: Commit and push updated vocabulary data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git diff --staged --quiet || (git commit -m "Sync Haus der Worte vocabulary" && git push)
