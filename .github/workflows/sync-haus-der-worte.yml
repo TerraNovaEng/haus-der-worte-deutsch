@@ -1,8 +1,4 @@
-name: Sync Haus der Worte
-
 on:
-  schedule:
-    - cron: '0 3 * * *'
   repository_dispatch:
     types: [vocab-updated]
   workflow_dispatch:
@@ -20,69 +16,28 @@ jobs:
       - name: Fetch and consolidate JSON files
         run: |
           mkdir -p data/sources
-          python3 - << 'EOF'
+          python3 - << 'PYEOF'
           import json, urllib.request
 
-          # (display_name, raw_json_url, github_pages_url)
           SOURCES = [
-              (
-                  "Deutch",
-                  "https://raw.githubusercontent.com/TerraNovaEng/Deutch/main/words.json",
-                  "https://terranovaeng.github.io/Deutch/",
-              ),
-              (
-                  "Easy Sentences Builder",
-                  "https://raw.githubusercontent.com/TerraNovaEng/EasySentencesBuilder/main/words.json",
-                  "https://terranovaeng.github.io/EasySentencesBuilder/",
-              ),
-              (
-                  "Physics Deutsch Words",
-                  "https://raw.githubusercontent.com/TerraNovaEng/PhysicsDeutschWords/main/words.json",
-                  "https://terranovaeng.github.io/PhysicsDeutschWords/",
-              ),
-              (
-                  "German Learning App",
-                  "https://raw.githubusercontent.com/TerraNovaEng/german-learning-app/main/vocab.json",
-                  "https://terranovaeng.github.io/german-learning-app/",
-              ),
+              ("Bella and Statistics", "https://raw.githubusercontent.com/terranovaeng/BellaandStatistics/main/words.json", "https://terranovaeng.github.io/BellaandStatistics/"),
+              ("CJ's Physics Deutsch Words & Complex Web Particle", "https://raw.githubusercontent.com/terranovaeng/PhysicsDeutschWords/main/words.json", "https://terranovaeng.github.io/PhysicsDeutschWords/"),
+              ("Theologische Wörter", "https://raw.githubusercontent.com/terranovaeng/TheologischeW-rter/main/words.json", "https://terranovaeng.github.io/TheologischeW-rter/"),
+              ("Deutsch Module 1", "https://raw.githubusercontent.com/terranovaeng/Deutsch/main/words.json", "https://terranovaeng.github.io/Deutsch/"),
+              ("German Matching Game", "https://raw.githubusercontent.com/terranovaeng/GermanFlashcardsApp/main/words.json", "https://terranovaeng.github.io/GermanFlashcardsApp/"),
+              ("Learning German Hub", "https://raw.githubusercontent.com/terranovaeng/Learning-German/main/words.json", "https://terranovaeng.github.io/Learning-German/"),
+              ("Haus der Worte", "https://raw.githubusercontent.com/terranovaeng/haus-der-worte/main/words.json", "https://terranovaeng.github.io/haus-der-worte/"),
+              ("Complex Web", "https://raw.githubusercontent.com/terranovaeng/complexweb/main/words.json", "https://terranovaeng.github.io/complexweb/"),
+              ("Easy Sentences Builder", "https://raw.githubusercontent.com/terranovaeng/EasySentencesBuilder/main/words.json", "https://terranovaeng.github.io/EasySentencesBuilder/"),
+              ("Vokabelbox", "https://raw.githubusercontent.com/terranovaeng/vokabelbox/main/words.json", "https://terranovaeng.github.io/vokabelbox/"),
           ]
 
-          master = []
-          seen = set()
-
+          master, seen = [], set()
           for name, raw_url, site_url in SOURCES:
               try:
-                  with urllib.request.urlopen(raw_url) as resp:
-                      raw_text = resp.read().decode("utf-8")
-                      slug = name.lower().replace(" ", "-")
-                      with open(f"data/sources/{slug}.json", "w", encoding="utf-8") as sf:
-                          sf.write(raw_text)
-
-                      parsed = json.loads(raw_text)
-                      items = parsed if isinstance(parsed, list) else parsed.get("words", [])
-                      for item in items:
-                          de = item.get("german") or item.get("de") or item.get("word")
-                          en = item.get("english") or item.get("en") or item.get("translation")
-                          if de and de not in seen:
-                              seen.add(de)
-                              master.append({
-                                  "german": de,
-                                  "english": en,
-                                  "source": name,
-                                  "siteUrl": site_url,
-                              })
-              except Exception as err:
-                  print(f"Skipped {name}: {err}")
-
-          with open("data/master-vocab.json", "w", encoding="utf-8") as out:
-              json.dump(master, out, ensure_ascii=False, indent=2)
-
-          print(f"Consolidated {len(master)} unique entries.")
-          EOF
-
-      - name: Commit and push updated vocabulary data
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/
-          git diff --staged --quiet || (git commit -m "Sync Haus der Worte vocabulary" && git push)
+                  raw_text = urllib.request.urlopen(raw_url).read().decode("utf-8")
+                  slug = name.lower().replace(" ", "-")
+                  with open(f"data/sources/{slug}.json", "w", encoding="utf-8") as sf:
+                      sf.write(raw_text)
+                  parsed = json.loads(raw_text)
+          PYEOF
